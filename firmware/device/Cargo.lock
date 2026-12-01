@@ -226,6 +226,10 @@ dependencies = [
 [[package]]
 name = "co2-core"
 version = "0.1.0"
+dependencies = [
+ "embedded-hal 1.0.0",
+ "log",
+]
 
 [[package]]
 name = "compile-fmt"
@@ -1194,16 +1198,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "scd4x"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "58bba96074083e0e8e04dd0139a3d64341f3b8e10ce0f2e2e4293c3cd7b7f701"
-dependencies = [
- "embedded-hal 1.0.0",
- "sensirion-i2c",
-]
-
-[[package]]
 name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1211,15 +1205,6 @@ checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 dependencies = [
  "serde",
  "serde_core",
-]
-
-[[package]]
-name = "sensirion-i2c"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "640a03c95c176226cf159ae2727f7fe3245546022639d61459af46d2878aec06"
-dependencies = [
- "embedded-hal 1.0.0",
 ]
 
 [[package]]
@@ -1303,7 +1288,6 @@ dependencies = [
  "esp-idf-svc",
  "log",
  "mipidsi",
- "scd4x",
 ]
 
 [[package]]

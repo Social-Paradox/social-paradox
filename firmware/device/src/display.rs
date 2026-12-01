@@ -6,7 +6,8 @@ use embedded_graphics::{
     },
     pixelcolor::Rgb565,
     prelude::*,
-    text::{Alignment, Text},
+    primitives::Rectangle,
+    text::{Alignment, Baseline, Text, TextStyleBuilder},
 };
 use esp_idf_svc::hal::{
     delay::FreeRtos,
@@ -25,18 +26,74 @@ use crate::error::DebugContext;
 pub const SPI_BUFFER_LEN: usize = 512;
 
 const CENTER_X: i32 = PANEL_WIDTH as i32 / 2;
-const UNIT_Y: i32 = MAIN_NUMBER_Y + 22;
-const CLIMATE_Y: i32 = 170;
-const WARMUP_Y: i32 = 200;
-const ERROR_Y: i32 = 215;
-const FOOTER_Y: i32 = 200;
+const BAND_PADDING_PX: u32 = 1;
 
 type Interface<'buf> =
     SpiInterface<'buf, SpiDeviceDriver<'static, SpiDriver<'static>>, PinDriver<'static, Output>>;
 type Panel<'buf> = Display<Interface<'buf>, ST7789, PinDriver<'static, Output>>;
 
+#[derive(Debug, Clone, Copy)]
+enum Line {
+    Main,
+    Unit,
+    Climate,
+    Status,
+    Error,
+}
+
+impl Line {
+    const ALL: [Self; 5] = [
+        Self::Main,
+        Self::Unit,
+        Self::Climate,
+        Self::Status,
+        Self::Error,
+    ];
+
+    const fn center_y(self) -> i32 {
+        match self {
+            Self::Main => MAIN_NUMBER_Y,
+            Self::Unit => MAIN_NUMBER_Y + 22,
+            Self::Climate => 170,
+            Self::Status => 200,
+            Self::Error => 215,
+        }
+    }
+
+    const fn font(self) -> &'static MonoFont<'static> {
+        match self {
+            Self::Main => &FONT_10X20,
+            Self::Unit | Self::Climate | Self::Status | Self::Error => &FONT_6X10,
+        }
+    }
+
+    const fn index(self) -> usize {
+        self as usize
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct Content {
+    text: String,
+    color: Option<Rgb565>,
+}
+
+impl Content {
+    fn new(text: impl Into<String>, color: Rgb565) -> Self {
+        Self {
+            text: text.into(),
+            color: Some(color),
+        }
+    }
+
+    fn blank() -> Self {
+        Self::default()
+    }
+}
+
 pub struct Screen<'buf> {
     panel: Panel<'buf>,
+    shown: [Content; Line::ALL.len()],
     _backlight: PinDriver<'static, Output>,
 }
 
@@ -55,68 +112,99 @@ impl<'buf> Screen<'buf> {
             &SpiConfig::new().baudrate(Hertz(GPIO_MATRIX_SPI_MAX_HZ)),
         )?;
         let interface = SpiInterface::new(device, PinDriver::output(pins.dc)?, buffer);
-        let panel = Builder::new(ST7789, interface)
+        let mut panel = Builder::new(ST7789, interface)
             .reset_pin(PinDriver::output(pins.rst)?)
             .display_size(PANEL_WIDTH, PANEL_HEIGHT)
             .display_offset(PANEL_OFFSET_X, PANEL_OFFSET_Y)
             .invert_colors(ColorInversion::Inverted)
             .init(&mut FreeRtos)
             .debug_context("display init")?;
+        panel.clear(Rgb565::BLACK).debug_context("display clear")?;
         let mut backlight = PinDriver::output(pins.backlight)?;
         backlight.set_high()?;
         Ok(Self {
             panel,
+            shown: Default::default(),
             _backlight: backlight,
         })
     }
 
     pub fn hello(&mut self) -> anyhow::Result<()> {
-        self.clear()?;
-        self.centered("hello", MAIN_NUMBER_Y, &FONT_10X20, Rgb565::WHITE)?;
-        self.centered("Social Paradox", FOOTER_Y, &FONT_6X10, Rgb565::CSS_GRAY)
+        self.set(Line::Main, Content::new("hello", Rgb565::WHITE))?;
+        self.set(
+            Line::Status,
+            Content::new("Social Paradox", Rgb565::CSS_GRAY),
+        )
     }
 
     pub fn show(&mut self, sample: &Sample) -> anyhow::Result<()> {
-        self.clear()?;
-        match sample.reading {
-            Some(reading) => {
-                let co2 = reading.co2_ppm.to_string();
-                self.centered(&co2, MAIN_NUMBER_Y, &FONT_10X20, Rgb565::WHITE)?;
-                self.centered("ppm CO2", UNIT_Y, &FONT_6X10, Rgb565::CSS_GRAY)?;
-                let climate = format!("{:.1} C  {:.0}%", reading.temp_c, reading.rh_pct);
-                self.centered(&climate, CLIMATE_Y, &FONT_6X10, Rgb565::CSS_GRAY)?;
-            }
-            None => self.centered(
-                "brak odczytu",
-                MAIN_NUMBER_Y,
-                &FONT_6X10,
-                Rgb565::CSS_ORANGE,
-            )?,
+        let (main, unit, climate) = match sample.reading {
+            Some(reading) => (
+                Content::new(reading.co2_ppm.to_string(), Rgb565::WHITE),
+                Content::new("ppm CO2", Rgb565::CSS_GRAY),
+                Content::new(
+                    format!("{:.1} C  {:.0}%", reading.temp_c, reading.rh_pct),
+                    Rgb565::CSS_GRAY,
+                ),
+            ),
+            None => (
+                Content::new("brak odczytu", Rgb565::CSS_ORANGE),
+                Content::blank(),
+                Content::blank(),
+            ),
+        };
+        let status = if sample.flags.contains(Flags::WARMING_UP) {
+            Content::new("rozgrzewanie", Rgb565::CSS_GRAY)
+        } else {
+            Content::blank()
+        };
+        let error = if sample.flags.contains(Flags::SENSOR_ERROR) {
+            Content::new("blad czujnika", Rgb565::CSS_ORANGE)
+        } else {
+            Content::blank()
+        };
+        self.set(Line::Main, main)?;
+        self.set(Line::Unit, unit)?;
+        self.set(Line::Climate, climate)?;
+        self.set(Line::Status, status)?;
+        self.set(Line::Error, error)
+    }
+
+    fn set(&mut self, line: Line, content: Content) -> anyhow::Result<()> {
+        if self.shown[line.index()] == content {
+            return Ok(());
         }
-        if sample.flags.contains(Flags::WARMING_UP) {
-            self.centered("rozgrzewanie", WARMUP_Y, &FONT_6X10, Rgb565::CSS_GRAY)?;
-        }
-        if sample.flags.contains(Flags::SENSOR_ERROR) {
-            self.centered("blad czujnika", ERROR_Y, &FONT_6X10, Rgb565::CSS_ORANGE)?;
-        }
+        self.draw(line, &content)?;
+        self.shown[line.index()] = content;
         Ok(())
     }
 
-    fn clear(&mut self) -> anyhow::Result<()> {
-        self.panel.clear(Rgb565::BLACK).debug_context("clear")
-    }
-
-    fn centered(
-        &mut self,
-        text: &str,
-        y: i32,
-        font: &'static MonoFont<'static>,
-        color: Rgb565,
-    ) -> anyhow::Result<()> {
-        let style = MonoTextStyle::new(font, color);
-        Text::with_alignment(text, Point::new(CENTER_X, y), style, Alignment::Center)
-            .draw(&mut self.panel)
-            .map(drop)
-            .debug_context("draw text")
+    fn draw(&mut self, line: Line, content: &Content) -> anyhow::Result<()> {
+        let font = line.font();
+        let band_height = font.character_size.height + 2 * BAND_PADDING_PX;
+        let band_top = line.center_y() - i32::try_from(band_height / 2)?;
+        let band = Rectangle::new(
+            Point::new(0, band_top),
+            Size::new(u32::from(PANEL_WIDTH), band_height),
+        );
+        self.panel
+            .fill_solid(&band, Rgb565::BLACK)
+            .debug_context("clear line")?;
+        let Some(color) = content.color else {
+            return Ok(());
+        };
+        let layout = TextStyleBuilder::new()
+            .alignment(Alignment::Center)
+            .baseline(Baseline::Middle)
+            .build();
+        Text::with_text_style(
+            &content.text,
+            Point::new(CENTER_X, line.center_y()),
+            MonoTextStyle::new(font, color),
+            layout,
+        )
+        .draw(&mut self.panel)
+        .map(drop)
+        .debug_context("draw line")
     }
 }

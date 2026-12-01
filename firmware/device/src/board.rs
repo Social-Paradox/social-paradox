@@ -61,5 +61,5 @@ impl Board {
 
 pub fn millis_since_boot() -> u64 {
     let micros = unsafe { esp_idf_svc::sys::esp_timer_get_time() };
-    u64::try_from(micros / 1_000).unwrap_or_default()
+    micros.unsigned_abs() / 1_000
 }

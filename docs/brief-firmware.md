@@ -30,7 +30,8 @@ pin podtrzymania zasilania G4 (musi być HIGH przy pracy na baterii); przyciski 
 - Rust + ESP-IDF (`esp-idf-svc`), toolchain Xtensa instalowany przez `espup`.
   Wersje ESP-IDF, crate'ów i toolchaina przypięte (`Cargo.toml`, `.cargo/config.toml`,
   `rust-toolchain.toml`).
-- Biblioteki: `scd4x` (sterownik SCD41), `mipidsi` + `embedded-graphics` (ekran ST7789),
+- Biblioteki: własny sterownik SCD41 w `firmware/core` (na traitach `embedded-hal`, bez komendy
+  zapisu do EEPROM), `mipidsi` + `embedded-graphics` (ekran ST7789),
   BLE przez ESP-IDF (np. `esp32-nimble`) — dobór w M3. Brak odpowiednika M5Unified:
   obsługa płytki (ekran, przyciski, pin zasilania) we własnym kodzie.
   Przed użyciem sprawdź aktualne API crate'ów w ich źródłach/dokumentacji.

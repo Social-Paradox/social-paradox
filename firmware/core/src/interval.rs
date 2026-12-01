@@ -26,11 +26,23 @@ impl Interval {
         }
         true
     }
+
+    pub const fn ms_until_due(&self, now_ms: u64) -> u64 {
+        self.next_due_ms.saturating_sub(now_ms)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ms_until_due_counts_down_and_never_goes_negative() {
+        let every_second = Interval::new(1_000, 4_000);
+        assert_eq!(every_second.ms_until_due(3_250), 750);
+        assert_eq!(every_second.ms_until_due(4_000), 0);
+        assert_eq!(every_second.ms_until_due(9_000), 0);
+    }
 
     #[test]
     fn fires_once_per_period() {

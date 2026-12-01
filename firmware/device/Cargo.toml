@@ -26,7 +26,6 @@ co2-core = { path = "../core" }
 anyhow = "1"
 log = "0.4"
 esp-idf-svc = { version = "0.54", features = ["critical-section"] }
-scd4x = { version = "0.6", features = ["scd41"] }
 mipidsi = "0.10"
 embedded-graphics = "0.8"
 

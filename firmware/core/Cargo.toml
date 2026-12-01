@@ -7,3 +7,8 @@ description = "Hardware-independent logic of the Social Paradox CO2 meter (no ES
 publish = false
 
 [dependencies]
+embedded-hal = "1.0"
+log = "0.4"
+
+[dev-dependencies]
+embedded-hal-mock = { version = "0.11", default-features = false, features = ["eh1"] }

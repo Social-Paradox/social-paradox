@@ -5,7 +5,7 @@ na kablu Grove. Rust + ESP-IDF (`esp-idf-svc`). Wymagania: [`../docs/brief-firmw
 
 | Katalog   | Co                                                                                   | Toolchain                    |
 |-----------|--------------------------------------------------------------------------------------|------------------------------|
-| `core/`   | czysta logika: CSV, flagi, nadzór czujnika, harmonogram odpytywania; testy na komputerze | Rust 1.100.1 (`rust-toolchain.toml`) |
+| `core/`   | czysta logika: sterownik SCD41 (`embedded-hal`), pętla decyzyjna czujnika, nadzór, harmonogram, CSV, flagi; testy na komputerze | Rust 1.100.1 (`rust-toolchain.toml`) |
 | `device/` | program na ESP32: płytka, ekran, wątek czujnika, pętla główna                          | `esp` 1.97.0.0 (Xtensa)      |
 
 ## Stan
@@ -16,9 +16,10 @@ na kablu Grove. Rust + ESP-IDF (`esp-idf-svc`). Wymagania: [`../docs/brief-firmw
   3 kolejnych błędach odczytu albo po 15 s bez nowego pomiaru — każdy taki przypadek daje
   wiersz CSV z pustymi wartościami i bitem błędu, a ekran pokazuje „brak odczytu”.
   Wysokość (220 m), offset temperatury (4,0 °C) i ASC (włączone) ustawiane w RAM przy
-  każdym starcie — nic nie jest zapisywane do EEPROM czujnika.
-- Czujnik działa we własnym wątku, więc blokujące komendy SCD41 (np. 500 ms przy stopie)
-  nie zatrzymują pętli głównej.
+  każdym starcie. Sterownik nie ma komendy zapisu do EEPROM, więc zapis jest niemożliwy.
+- Czujnik działa we własnym wątku, który śpi dokładnie do następnego odpytania; blokujące
+  komendy SCD41 (np. 500 ms przy stopie) nie zatrzymują pętli głównej. Ekran przerysowuje
+  tylko zmienione wiersze.
 - **Tryb pojedynczego pomiaru** (oszczędzanie baterii, przyszłość): `--features single-shot`.
   Na razie z tym samym rytmem co tryb okresowy; dłuższe przerwy dojdą razem z zasilaniem z baterii.
 - **Tryb symulacji** (M4): jeszcze nie ma.

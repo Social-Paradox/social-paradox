@@ -110,6 +110,13 @@ impl SensorSupervisor {
             .with(Flags::SENSOR_ERROR, sensor_error)
     }
 
+    pub const fn ms_until_retry(&self, now_ms: u64) -> u64 {
+        match self.state {
+            State::Down { retry_at_ms } => retry_at_ms.saturating_sub(now_ms),
+            State::Up { .. } => 0,
+        }
+    }
+
     fn schedule_init(&mut self, at_ms: u64) {
         self.state = State::Down { retry_at_ms: at_ms };
     }
@@ -140,6 +147,8 @@ mod tests {
         assert_eq!(supervisor.next_step(10_999), Step::Wait);
         assert_eq!(supervisor.next_step(11_000), Step::Init);
         assert!(supervisor.flags(5_000).contains(Flags::SENSOR_ERROR));
+        assert_eq!(supervisor.ms_until_retry(4_000), 7_000);
+        assert_eq!(supervisor.ms_until_retry(12_000), 0);
     }
 
     #[test]
