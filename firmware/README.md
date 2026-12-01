@@ -77,17 +77,19 @@ espflash flash --monitor --baud 921600 target/xtensa-esp32-espidf/release/social
 cargo run --release
 ```
 
-Sam monitor (115200; Ctrl+C kończy). Domyślny `espflash monitor` nie łączy się z tym
-M5Stickiem (`Failed to connect to on-device flash`), dlatego bez synchronizacji z bootloaderem:
+Podgląd portu szeregowego (115200) przez `pyserial` (`pip install pyserial`, jest też w pakiecie `esptool`).
+Port: Windows `COMx` z Menedżera urządzeń, Linux `/dev/ttyUSB0`, macOS `/dev/cu.wchusbserial*`.
+Wyjście: Ctrl+]. `espflash monitor` z tym M5Stickiem nie łączy się stabilnie (timeout `ReadReg`).
 
 ```sh
-espflash monitor --port COM10 --chip esp32 --before no-reset-no-sync
+python -m serial.tools.miniterm COM10 115200
 ```
 
-Zapis CSV do pliku:
+Monitor nie resetuje płytki, więc nagłówek CSV widać tylko po restarcie (przycisk zasilania
+albo ponowne wgranie). Zapis CSV do pliku (Linux/macOS/WSL):
 
 ```sh
-espflash monitor --port COM10 --chip esp32 --before no-reset-no-sync --non-interactive | grep -E '^[0-9]|^ms_' > pomiary.csv
+python -m serial.tools.miniterm /dev/ttyUSB0 115200 --raw | grep -E '^[0-9]|^ms_' > pomiary.csv
 ```
 
 ## Testy
