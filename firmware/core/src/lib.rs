@@ -1,13 +1,11 @@
+pub mod bus;
 pub mod csv;
 pub mod flags;
+pub mod interval;
+pub mod sample;
 pub mod supervisor;
 
 pub use flags::Flags;
-pub use supervisor::{SensorSupervisor, Step, SupervisorConfig};
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Reading {
-    pub co2_ppm: u16,
-    pub temp_c: f32,
-    pub rh_pct: f32,
-}
+pub use interval::Interval;
+pub use sample::{Reading, Sample};
+pub use supervisor::{NoData, SensorSupervisor, Step, SupervisorConfig};

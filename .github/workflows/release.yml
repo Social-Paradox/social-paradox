@@ -1,7 +1,7 @@
 name: Release
 
 # Tag a commit on main (`m1`, `m3`, `demo`, ...) to publish a GitHub Release with
-# a flashable firmware image per PlatformIO environment and an Android APK.
+# a flashable M5StickC Plus2 firmware image and an Android APK.
 on:
   push:
     tags: ["m*", "demo*"]
@@ -10,7 +10,8 @@ permissions:
   contents: write
 
 env:
-  # Keep in sync with firmware/README.md.
+  # Keep in sync with firmware/README.md and ci.yml.
+  ESP_RUST_VERSION: "1.97.0.0"
   ESPFLASH_VERSION: "4.7.0"
 
 jobs:
@@ -42,6 +43,7 @@ jobs:
         uses: esp-rs/xtensa-toolchain@v1.7.0
         with:
           buildtargets: esp32
+          version: ${{ env.ESP_RUST_VERSION }}
           ldproxy: true
 
       - if: steps.project.outputs.firmware == 'true'
@@ -51,8 +53,8 @@ jobs:
             ~/.espressif
             ~/.cargo/registry
             firmware/device/target
-          key: esp-${{ runner.os }}-${{ hashFiles('firmware/device/Cargo.lock', 'firmware/device/.cargo/config.toml', 'firmware/device/sdkconfig.defaults') }}
-          restore-keys: esp-${{ runner.os }}-
+          key: esp-${{ runner.os }}-${{ env.ESP_RUST_VERSION }}-${{ hashFiles('firmware/device/Cargo.lock', 'firmware/device/.cargo/config.toml', 'firmware/device/sdkconfig.defaults') }}
+          restore-keys: esp-${{ runner.os }}-${{ env.ESP_RUST_VERSION }}-
 
       - if: steps.project.outputs.firmware == 'true'
         name: Build firmware

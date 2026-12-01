@@ -1,99 +1,56 @@
 mod board;
 mod config;
 mod display;
+mod error;
 mod sensor;
 
-use std::thread;
+use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
 
-use co2_core::{csv, Flags, Reading, SensorSupervisor, Step};
+use co2_core::csv;
 use esp_idf_svc::hal::{
     i2c::{I2cConfig, I2cDriver},
-    peripherals::Peripherals,
     units::Hertz,
 };
+
+use crate::board::Board;
+use crate::display::{Screen, SPI_BUFFER_LEN};
 
 fn main() -> anyhow::Result<()> {
     esp_idf_svc::sys::link_patches();
     esp_idf_svc::log::EspLogger::initialize_default();
 
-    let p = Peripherals::take()?;
-    let _power = board::hold_power(p.pins.gpio4)?;
-    let mut spi_buffer = [0u8; display::SPI_BUFFER_LEN];
-    let pins = display::DisplayPins {
-        sclk: p.pins.gpio13,
-        mosi: p.pins.gpio15,
-        cs: p.pins.gpio5,
-        dc: p.pins.gpio14,
-        rst: p.pins.gpio12,
-        backlight: p.pins.gpio27,
-    };
-    let mut screen = display::Screen::new(p.spi2, pins, &mut spi_buffer)?;
+    let Board {
+        power_hold: _power_hold,
+        display,
+        grove,
+    } = Board::take()?;
+
+    let mut spi_buffer = [0_u8; SPI_BUFFER_LEN];
+    let mut screen = Screen::new(display, &mut spi_buffer)?;
     screen.hello()?;
     log::info!("Social Paradox firmware {}", env!("CARGO_PKG_VERSION"));
 
-    let mut i2c = I2cDriver::new(
-        p.i2c0,
-        p.pins.gpio32,
-        p.pins.gpio33,
+    let i2c = I2cDriver::new(
+        grove.i2c,
+        grove.sda,
+        grove.scl,
         &I2cConfig::new().baudrate(Hertz(config::I2C_BAUD_HZ)),
     )?;
-    let found = sensor::scan(&mut i2c);
-    log::info!("I2C scan: {}", sensor::format_addresses(&found));
-    if !found.contains(&sensor::SCD41_ADDR) {
-        log::warn!("SCD41 (0x62) not found; will keep retrying");
-    }
-
-    let mut sensor = sensor::Scd41::new(i2c);
-    let mut supervisor = SensorSupervisor::new(config::SUPERVISOR);
-    let mut next_poll_ms = 0;
-
     println!("{}", csv::HEADER);
+    let samples = sensor::spawn(i2c)?;
+
+    let ui_tick = Duration::from_millis(config::UI_TICK_MS);
     loop {
-        let now = board::millis();
-        match supervisor.next_step(now) {
-            Step::Init => match sensor.init() {
-                Ok(serial) => {
-                    log::info!("SCD41 serial {serial:#014x} started (periodic, 5 s)");
-                    supervisor.init_succeeded(now);
-                    next_poll_ms = now + config::POLL_INTERVAL_MS;
-                }
-                Err(e) => {
-                    log::error!("SCD41 init failed: {e:?}");
-                    supervisor.init_failed(now);
-                    report(now, None, &supervisor, &mut screen);
-                }
-            },
-            Step::Poll if now >= next_poll_ms => {
-                next_poll_ms = now + config::POLL_INTERVAL_MS;
-                match sensor.read_if_ready() {
-                    Ok(Some(reading)) => {
-                        supervisor.read_succeeded(now);
-                        report(now, Some(&reading), &supervisor, &mut screen);
-                    }
-                    Ok(None) => supervisor.no_data(now),
-                    Err(e) => {
-                        log::warn!("SCD41 read failed: {e:?}");
-                        supervisor.read_failed(now);
-                        report(now, None, &supervisor, &mut screen);
-                    }
+        match samples.recv_timeout(ui_tick) {
+            Ok(sample) => {
+                println!("{}", csv::line(&sample));
+                if let Err(error) = screen.show(&sample) {
+                    log::warn!("display update failed: {error:#}");
                 }
             }
-            Step::Poll | Step::Wait => {}
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => anyhow::bail!("sensor thread stopped"),
         }
-        thread::sleep(Duration::from_millis(config::LOOP_TICK_MS));
-    }
-}
-
-fn report(
-    now: u64,
-    reading: Option<&Reading>,
-    supervisor: &SensorSupervisor,
-    screen: &mut display::Screen<'_>,
-) {
-    let flags = supervisor.flags(now).with(Flags::TIME_NOT_SET, true);
-    println!("{}", csv::line(now, reading, flags));
-    if let Err(e) = screen.show(reading, flags) {
-        log::warn!("display update failed: {e:?}");
     }
 }

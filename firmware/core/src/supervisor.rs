@@ -1,10 +1,10 @@
 use crate::Flags;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SupervisorConfig {
     pub warmup_ms: u64,
-    pub stale_after_ms: u64,
-    pub max_failures: u32,
+    pub silence_limit_ms: u64,
+    pub max_consecutive_failures: u32,
     pub init_retry_ms: u64,
 }
 
@@ -16,24 +16,35 @@ pub enum Step {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoData {
+    Tolerated,
+    SensorSilent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
-    Down { retry_at_ms: u64 },
-    Up { started_at_ms: u64, last_ok_ms: u64 },
+    Down {
+        retry_at_ms: u64,
+    },
+    Up {
+        started_at_ms: u64,
+        last_reading_ms: u64,
+    },
 }
 
 #[derive(Debug, Clone)]
 pub struct SensorSupervisor {
-    cfg: SupervisorConfig,
+    config: SupervisorConfig,
     state: State,
-    failures: u32,
+    consecutive_failures: u32,
 }
 
 impl SensorSupervisor {
-    pub fn new(cfg: SupervisorConfig) -> Self {
+    pub const fn new(config: SupervisorConfig) -> Self {
         Self {
-            cfg,
+            config,
             state: State::Down { retry_at_ms: 0 },
-            failures: 0,
+            consecutive_failures: 0,
         }
     }
 
@@ -48,63 +59,59 @@ impl SensorSupervisor {
     pub fn init_succeeded(&mut self, now_ms: u64) {
         self.state = State::Up {
             started_at_ms: now_ms,
-            last_ok_ms: now_ms,
+            last_reading_ms: now_ms,
         };
-        self.failures = 0;
+        self.consecutive_failures = 0;
     }
 
     pub fn init_failed(&mut self, now_ms: u64) {
-        self.state = State::Down {
-            retry_at_ms: now_ms + self.cfg.init_retry_ms,
-        };
+        self.schedule_init(now_ms + self.config.init_retry_ms);
     }
 
     pub fn read_succeeded(&mut self, now_ms: u64) {
-        if let State::Up { last_ok_ms, .. } = &mut self.state {
-            *last_ok_ms = now_ms;
+        if let State::Up {
+            last_reading_ms, ..
+        } = &mut self.state
+        {
+            *last_reading_ms = now_ms;
         }
-        self.failures = 0;
+        self.consecutive_failures = 0;
     }
 
     pub fn read_failed(&mut self, now_ms: u64) {
-        self.register_failure(now_ms);
+        self.consecutive_failures += 1;
+        if self.consecutive_failures >= self.config.max_consecutive_failures {
+            self.schedule_init(now_ms);
+        }
     }
 
-    pub fn no_data(&mut self, now_ms: u64) {
-        if let State::Up { last_ok_ms, .. } = self.state {
-            if now_ms.saturating_sub(last_ok_ms) >= self.cfg.stale_after_ms {
-                if let State::Up { last_ok_ms, .. } = &mut self.state {
-                    *last_ok_ms = now_ms;
-                }
-                self.register_failure(now_ms);
+    pub fn no_data(&mut self, now_ms: u64) -> NoData {
+        match self.state {
+            State::Up {
+                last_reading_ms, ..
+            } if now_ms.saturating_sub(last_reading_ms) >= self.config.silence_limit_ms => {
+                self.schedule_init(now_ms);
+                NoData::SensorSilent
             }
+            _ => NoData::Tolerated,
         }
     }
 
     pub fn flags(&self, now_ms: u64) -> Flags {
-        let (warming, error) = match self.state {
+        let (warming_up, sensor_error) = match self.state {
             State::Down { .. } => (false, true),
             State::Up { started_at_ms, .. } => (
-                now_ms.saturating_sub(started_at_ms) < self.cfg.warmup_ms,
-                self.failures > 0,
+                now_ms.saturating_sub(started_at_ms) < self.config.warmup_ms,
+                self.consecutive_failures > 0,
             ),
         };
         Flags::empty()
-            .with(Flags::WARMING_UP, warming)
-            .with(Flags::SENSOR_ERROR, error)
+            .with(Flags::WARMING_UP, warming_up)
+            .with(Flags::SENSOR_ERROR, sensor_error)
     }
 
-    pub fn is_up(&self) -> bool {
-        matches!(self.state, State::Up { .. })
-    }
-
-    fn register_failure(&mut self, now_ms: u64) {
-        self.failures += 1;
-        if self.failures >= self.cfg.max_failures {
-            self.state = State::Down {
-                retry_at_ms: now_ms,
-            };
-        }
+    fn schedule_init(&mut self, at_ms: u64) {
+        self.state = State::Down { retry_at_ms: at_ms };
     }
 }
 
@@ -112,83 +119,95 @@ impl SensorSupervisor {
 mod tests {
     use super::*;
 
-    const CFG: SupervisorConfig = SupervisorConfig {
+    const CONFIG: SupervisorConfig = SupervisorConfig {
         warmup_ms: 180_000,
-        stale_after_ms: 15_000,
-        max_failures: 3,
+        silence_limit_ms: 15_000,
+        max_consecutive_failures: 3,
         init_retry_ms: 10_000,
     };
 
-    fn started_at(t: u64) -> SensorSupervisor {
-        let mut s = SensorSupervisor::new(CFG);
-        assert_eq!(s.next_step(0), Step::Init);
-        s.init_succeeded(t);
-        s
+    fn started_at(now_ms: u64) -> SensorSupervisor {
+        let mut supervisor = SensorSupervisor::new(CONFIG);
+        assert_eq!(supervisor.next_step(0), Step::Init);
+        supervisor.init_succeeded(now_ms);
+        supervisor
     }
 
     #[test]
-    fn failed_init_waits_for_retry_delay() {
-        let mut s = SensorSupervisor::new(CFG);
-        s.init_failed(1_000);
-        assert_eq!(s.next_step(10_999), Step::Wait);
-        assert_eq!(s.next_step(11_000), Step::Init);
-        assert!(s.flags(5_000).contains(Flags::SENSOR_ERROR));
+    fn failed_init_waits_for_retry_delay_and_reports_error() {
+        let mut supervisor = SensorSupervisor::new(CONFIG);
+        supervisor.init_failed(1_000);
+        assert_eq!(supervisor.next_step(10_999), Step::Wait);
+        assert_eq!(supervisor.next_step(11_000), Step::Init);
+        assert!(supervisor.flags(5_000).contains(Flags::SENSOR_ERROR));
     }
 
     #[test]
     fn warmup_flag_clears_after_warmup_period() {
-        let s = started_at(2_000);
-        assert!(s.flags(2_000 + 179_999).contains(Flags::WARMING_UP));
-        assert!(!s.flags(2_000 + 180_000).contains(Flags::WARMING_UP));
+        let supervisor = started_at(2_000);
+        assert!(supervisor.flags(181_999).contains(Flags::WARMING_UP));
+        assert!(!supervisor.flags(182_000).contains(Flags::WARMING_UP));
     }
 
     #[test]
-    fn third_consecutive_failure_triggers_reinit() {
-        let mut s = started_at(0);
-        s.read_failed(5_000);
-        s.read_failed(6_000);
-        assert_eq!(s.next_step(6_000), Step::Poll);
-        assert!(s.flags(6_000).contains(Flags::SENSOR_ERROR));
-        s.read_failed(7_000);
-        assert_eq!(s.next_step(7_000), Step::Init);
+    fn third_consecutive_read_failure_triggers_reinit() {
+        let mut supervisor = started_at(0);
+        supervisor.read_failed(5_000);
+        supervisor.read_failed(6_000);
+        assert_eq!(supervisor.next_step(6_000), Step::Poll);
+        assert!(supervisor.flags(6_000).contains(Flags::SENSOR_ERROR));
+        supervisor.read_failed(7_000);
+        assert_eq!(supervisor.next_step(7_000), Step::Init);
     }
 
     #[test]
-    fn success_resets_failure_count() {
-        let mut s = started_at(0);
-        s.read_failed(1_000);
-        s.read_failed(2_000);
-        s.read_succeeded(3_000);
-        assert!(!s.flags(3_000).contains(Flags::SENSOR_ERROR));
-        s.read_failed(4_000);
-        s.read_failed(5_000);
-        assert_eq!(s.next_step(5_000), Step::Poll);
+    fn successful_read_resets_failure_count() {
+        let mut supervisor = started_at(0);
+        supervisor.read_failed(1_000);
+        supervisor.read_failed(2_000);
+        supervisor.read_succeeded(3_000);
+        assert!(!supervisor.flags(3_000).contains(Flags::SENSOR_ERROR));
+        supervisor.read_failed(4_000);
+        supervisor.read_failed(5_000);
+        assert_eq!(supervisor.next_step(5_000), Step::Poll);
     }
 
     #[test]
-    fn silent_sensor_fails_once_per_stale_window() {
-        let mut s = started_at(0);
-        for t in (1_000..15_000).step_by(1_000) {
-            s.no_data(t);
+    fn silence_shorter_than_limit_is_tolerated() {
+        let mut supervisor = started_at(0);
+        for now in (1_000..15_000).step_by(1_000) {
+            assert_eq!(supervisor.no_data(now), NoData::Tolerated);
         }
-        assert!(!s.flags(14_000).contains(Flags::SENSOR_ERROR));
-        s.no_data(15_000);
-        assert!(s.flags(15_000).contains(Flags::SENSOR_ERROR));
-        assert_eq!(s.next_step(15_000), Step::Poll);
-        for t in (16_000..=45_000).step_by(1_000) {
-            s.no_data(t);
-        }
-        assert_eq!(s.next_step(45_000), Step::Init);
+        assert_eq!(supervisor.next_step(14_000), Step::Poll);
+        assert!(!supervisor.flags(14_000).contains(Flags::SENSOR_ERROR));
     }
 
     #[test]
-    fn reinit_restarts_warmup() {
-        let mut s = started_at(0);
-        for t in [1_000, 2_000, 3_000] {
-            s.read_failed(t);
+    fn silence_reaching_limit_reports_error_and_reinitialises_at_once() {
+        let mut supervisor = started_at(0);
+        supervisor.read_succeeded(5_000);
+        assert_eq!(supervisor.no_data(19_999), NoData::Tolerated);
+        assert_eq!(supervisor.no_data(20_000), NoData::SensorSilent);
+        assert_eq!(supervisor.next_step(20_000), Step::Init);
+        assert!(supervisor.flags(20_000).contains(Flags::SENSOR_ERROR));
+    }
+
+    #[test]
+    fn no_data_while_down_is_tolerated() {
+        let mut supervisor = SensorSupervisor::new(CONFIG);
+        supervisor.init_failed(0);
+        assert_eq!(supervisor.no_data(60_000), NoData::Tolerated);
+    }
+
+    #[test]
+    fn reinit_restarts_warmup_and_clears_error() {
+        let mut supervisor = started_at(0);
+        for now in [1_000, 2_000, 3_000] {
+            supervisor.read_failed(now);
         }
-        s.init_succeeded(400_000);
-        assert!(s.flags(400_001).contains(Flags::WARMING_UP));
-        assert!(!s.flags(400_001).contains(Flags::SENSOR_ERROR));
+        supervisor.init_succeeded(400_000);
+        let flags = supervisor.flags(400_001);
+        assert!(flags.contains(Flags::WARMING_UP));
+        assert!(!flags.contains(Flags::SENSOR_ERROR));
     }
 }

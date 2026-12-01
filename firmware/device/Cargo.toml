@@ -8,13 +8,17 @@ publish = false
 
 [[bin]]
 name = "social-paradox-fw"
-harness = false # no built-in test harness on the device; logic tests live in ../core
+harness = false
+
+[features]
+default = []
+single-shot = []
 
 [profile.release]
 opt-level = "s"
 
 [profile.dev]
-debug = true # symbols do not take flash space
+debug = true
 opt-level = "z"
 
 [dependencies]
@@ -22,7 +26,7 @@ co2-core = { path = "../core" }
 anyhow = "1"
 log = "0.4"
 esp-idf-svc = { version = "0.54", features = ["critical-section"] }
-scd4x = "0.6"
+scd4x = { version = "0.6", features = ["scd41"] }
 mipidsi = "0.10"
 embedded-graphics = "0.8"
 
