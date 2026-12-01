@@ -1,0 +1,9 @@
+[package]
+name = "co2-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+description = "Hardware-independent logic of the Social Paradox CO2 meter (no ESP-IDF, testable on the host)."
+publish = false
+
+[dependencies]

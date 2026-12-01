@@ -1,6 +1,6 @@
 {
   "recommendations": [
-    "platformio.platformio-ide",
+    "rust-lang.rust-analyzer",
     "Dart-Code.flutter",
     "Dart-Code.dart-code",
     "EditorConfig.EditorConfig"

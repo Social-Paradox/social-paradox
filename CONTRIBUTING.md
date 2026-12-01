@@ -26,8 +26,8 @@
 ## Inne
 
 - Końce linii ustawia `.gitattributes` — nie zmieniaj `core.autocrlf`.
-- VS Code: otwieraj `social-paradox.code-workspace` — firmware i app jako osobne foldery
-  (PlatformIO widzi projekt tylko, gdy `platformio.ini` leży w głównym katalogu folderu).
+- VS Code: otwieraj `social-paradox.code-workspace` — `firmware/core`, `firmware/device` i `app`
+  to osobne foldery, więc rust-analyzer i Flutter widzą każdy projekt z jego własną konfiguracją.
 
 ## Release
 

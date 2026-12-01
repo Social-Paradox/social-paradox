@@ -23,16 +23,23 @@ Piny do ZWERYFIKOWANIA w oficjalnej dokumentacji M5StickC Plus2 przed użyciem
 pin podtrzymania zasilania G4 (musi być HIGH przy pracy na baterii); przyciski A/B.
 
 ## Stack i zasady
-- PlatformIO + framework Arduino. Wersje platformy i bibliotek przypięte w platformio.ini.
-- Biblioteki: M5Unified (obsługa M5StickC Plus2, ekran, przyciski, zasilanie),
-  oficjalna biblioteka Sensirion I2C SCD4x, NimBLE-Arduino do BLE.
-  Przed użyciem sprawdź aktualne API bibliotek w ich przykładach/dokumentacji.
+
+> Zmiana 01.12.2026: firmware w Ruście zamiast PlatformIO + Arduino (decyzja zespołu).
+> Wariant: Rust + ESP-IDF (`std`, crate `esp-idf-svc`). Szczegóły: `firmware/README.md`.
+
+- Rust + ESP-IDF (`esp-idf-svc`), toolchain Xtensa instalowany przez `espup`.
+  Wersje ESP-IDF, crate'ów i toolchaina przypięte (`Cargo.toml`, `.cargo/config.toml`,
+  `rust-toolchain.toml`).
+- Biblioteki: `scd4x` (sterownik SCD41), `mipidsi` + `embedded-graphics` (ekran ST7789),
+  BLE przez ESP-IDF (np. `esp32-nimble`) — dobór w M3. Brak odpowiednika M5Unified:
+  obsługa płytki (ekran, przyciski, pin zasilania) we własnym kodzie.
+  Przed użyciem sprawdź aktualne API crate'ów w ich źródłach/dokumentacji.
   Nie wymyślaj funkcji, których nie ma.
-- Pętla nieblokująca (millis), bez delay() w głównej pętli.
-- Kod modułowy: sensor/, ble/, display/, alerts/, storage/, analytics/, config/.
+- Pętla nieblokująca (harmonogram na znacznikach czasu), bez długich opóźnień w głównej pętli.
+- Kod modułowy: sensor, ble, display, alerts, storage, analytics, config.
 - Logika obliczeniowa (klasyfikacja, nachylenie, prognoza, wykrywanie wietrzenia)
-  jako czyste funkcje C++ bez zależności od Arduino, z testami jednostkowymi
-  w środowisku PlatformIO `native` (`pio test -e native`).
+  jako czyste funkcje Rusta w crate `firmware/core` bez zależności od ESP-IDF,
+  z testami jednostkowymi uruchamianymi na komputerze (`cargo test`).
 - Kod i komentarze po angielsku, dokumentacja w docs/ po polsku.
 - Sekrety (jeśli kiedyś Wi-Fi) w pliku poza repo; do repo tylko przykład.
 - Dodaj .gitattributes (`* text=auto`), bo zespół pracuje na trzech systemach.
@@ -53,7 +60,7 @@ pin podtrzymania zasilania G4 (musi być HIGH przy pracy na baterii); przyciski 
 ## Funkcje (kolejność = kolejność milestone'ów)
 
 ### M0 — szkielet
-Projekt PlatformIO, M5Unified, ekran pokazuje „hello”, log przez Serial 115200.
+Projekt Rust + ESP-IDF, ekran pokazuje „hello”, log przez port szeregowy 115200.
 Akceptacja: kompiluje się i wgrywa na M5StickC Plus2.
 
 ### M1 — czujnik
@@ -116,7 +123,7 @@ timestampu. Udokumentuj protokół w docs/ble-protocol.md.
 - Gdy decyzja wpływa na aplikację (format BLE, jednostki, nazwy pól),
   zaproponuj ją i poczekaj na moją akceptację, zanim zamrozisz kontrakt.
 - Jeśli czegoś nie da się sprawdzić bez sprzętu, napisz to wprost zamiast zgadywać.
-- Utrzymuj README z instrukcją: instalacja PlatformIO, wgranie, monitor szeregowy,
+- Utrzymuj README z instrukcją: instalacja toolchaina, wgranie, monitor szeregowy,
   tryb symulacji, testy.
 
-Zacznij od M0 i M1: zaproponuj strukturę repo i platformio.ini, potem kod.
+Zacznij od M0 i M1: zaproponuj strukturę repo i konfigurację projektu, potem kod.

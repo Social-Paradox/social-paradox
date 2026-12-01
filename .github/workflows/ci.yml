@@ -17,9 +17,7 @@ permissions:
   pull-requests: read
 
 env:
-  # Keep local installs on the same versions (see CONTRIBUTING.md).
-  PLATFORMIO_VERSION: "6.2.0"
-  CLANG_FORMAT_VERSION: "23.1.5"
+  CARGO_TERM_COLOR: always
 
 jobs:
   pr-title:
@@ -54,58 +52,54 @@ jobs:
               - 'app/**'
               - '.github/workflows/ci.yml'
 
-  firmware:
+  firmware-core:
     needs: changes
     if: needs.changes.outputs.firmware == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: firmware
+        working-directory: firmware/core
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal -c rustfmt,clippy && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  firmware-device:
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware/device
     steps:
       - uses: actions/checkout@v7
 
-      - id: project
-        name: Detect PlatformIO project
-        run: |
-          if [ -f platformio.ini ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::firmware/platformio.ini not found, firmware checks skipped"
-          fi
+      - name: Check formatting
+        run: rustup toolchain install stable --profile minimal -c rustfmt && cargo +stable fmt --check
 
-      - if: steps.project.outputs.present == 'true'
-        uses: actions/setup-python@v7
+      - name: Install Rust for Xtensa (ESP32)
+        uses: esp-rs/xtensa-toolchain@v1.7.0
         with:
-          python-version: "3.12"
+          buildtargets: esp32
+          ldproxy: true
 
-      - if: steps.project.outputs.present == 'true'
-        uses: actions/cache@v6
+      - uses: actions/cache@v6
         with:
-          path: ~/.platformio
-          key: pio-${{ runner.os }}-${{ env.PLATFORMIO_VERSION }}-${{ hashFiles('firmware/platformio.ini') }}
-          restore-keys: pio-${{ runner.os }}-${{ env.PLATFORMIO_VERSION }}-
+          path: |
+            ~/.espressif
+            ~/.cargo/registry
+            firmware/device/target
+          key: esp-${{ runner.os }}-${{ hashFiles('firmware/device/Cargo.lock', 'firmware/device/.cargo/config.toml', 'firmware/device/sdkconfig.defaults') }}
+          restore-keys: esp-${{ runner.os }}-
 
-      - if: steps.project.outputs.present == 'true'
-        name: Install tools
-        run: pip install "platformio==${PLATFORMIO_VERSION}" "clang-format==${CLANG_FORMAT_VERSION}"
+      - name: Clippy
+        run: cargo clippy --release -- -D warnings
 
-      - if: steps.project.outputs.present == 'true'
-        name: Check formatting
-        run: git ls-files -z -- '*.c' '*.cpp' '*.h' '*.hpp' '*.ino' | xargs -0 -r clang-format --dry-run --Werror
-
-      - if: steps.project.outputs.present == 'true'
-        name: Build default environments
-        run: pio run
-
-      - if: steps.project.outputs.present == 'true'
-        name: Unit tests (native)
-        run: |
-          if grep -q '^\[env:native\]' platformio.ini; then
-            pio test -e native
-          else
-            echo "::notice::no [env:native] in platformio.ini, unit tests skipped"
-          fi
+      - name: Build
+        run: cargo build --release
 
   app:
     needs: changes
@@ -165,7 +159,7 @@ jobs:
   # Single required status check for rulesets; skipped jobs count as success.
   ci-ok:
     if: always()
-    needs: [pr-title, changes, firmware, app]
+    needs: [pr-title, changes, firmware-core, firmware-device, app]
     runs-on: ubuntu-latest
     steps:
       - name: Aggregate results

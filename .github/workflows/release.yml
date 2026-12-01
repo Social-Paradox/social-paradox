@@ -10,9 +10,8 @@ permissions:
   contents: write
 
 env:
-  # Keep in sync with ci.yml.
-  PLATFORMIO_VERSION: "6.2.0"
-  ESPTOOL_VERSION: "5.6.0"
+  # Keep in sync with firmware/README.md.
+  ESPFLASH_VERSION: "4.7.0"
 
 jobs:
   release:
@@ -32,52 +31,44 @@ jobs:
       - id: project
         name: Detect projects
         run: |
-          [ -f firmware/platformio.ini ] && echo "firmware=true" >> "$GITHUB_OUTPUT" || echo "firmware=false" >> "$GITHUB_OUTPUT"
+          [ -f firmware/device/Cargo.toml ] && echo "firmware=true" >> "$GITHUB_OUTPUT" || echo "firmware=false" >> "$GITHUB_OUTPUT"
           [ -f app/pubspec.yaml ] && echo "app=true" >> "$GITHUB_OUTPUT" || echo "app=false" >> "$GITHUB_OUTPUT"
           mkdir -p dist
 
       # --- firmware ---------------------------------------------------------
 
       - if: steps.project.outputs.firmware == 'true'
-        uses: actions/setup-python@v7
+        name: Install Rust for Xtensa (ESP32)
+        uses: esp-rs/xtensa-toolchain@v1.7.0
         with:
-          python-version: "3.12"
+          buildtargets: esp32
+          ldproxy: true
 
       - if: steps.project.outputs.firmware == 'true'
         uses: actions/cache@v6
         with:
-          path: ~/.platformio
-          key: pio-${{ runner.os }}-${{ env.PLATFORMIO_VERSION }}-${{ hashFiles('firmware/platformio.ini') }}
-          restore-keys: pio-${{ runner.os }}-${{ env.PLATFORMIO_VERSION }}-
+          path: |
+            ~/.espressif
+            ~/.cargo/registry
+            firmware/device/target
+          key: esp-${{ runner.os }}-${{ hashFiles('firmware/device/Cargo.lock', 'firmware/device/.cargo/config.toml', 'firmware/device/sdkconfig.defaults') }}
+          restore-keys: esp-${{ runner.os }}-
 
       - if: steps.project.outputs.firmware == 'true'
         name: Build firmware
-        working-directory: firmware
-        run: |
-          pip install "platformio==${PLATFORMIO_VERSION}" "esptool==${ESPTOOL_VERSION}"
-          pio run
+        working-directory: firmware/device
+        run: cargo build --release
 
-      # One image per environment, flashed at 0x0 (esptool or a web flasher).
-      # Offsets are the ESP32 Arduino defaults: bootloader 0x1000, partition
-      # table 0x8000, boot_app0 0xe000, application 0x10000.
+      # Single image (bootloader + partition table + app) flashed at 0x0 with
+      # `espflash write-bin 0x0 <file>` or a web flasher.
       - if: steps.project.outputs.firmware == 'true'
-        name: Merge firmware images
+        name: Merge firmware image
         run: |
-          boot_app0=$(find ~/.platformio/packages -path '*framework-arduinoespressif32*/tools/partitions/boot_app0.bin' | head -n 1)
-          if [ -z "$boot_app0" ]; then
-            echo "::error::boot_app0.bin not found in PlatformIO packages"
-            exit 1
-          fi
-          for build in firmware/.pio/build/*/; do
-            [ -f "$build/firmware.bin" ] || continue
-            env_name=$(basename "$build")
-            esptool --chip esp32 merge-bin \
-              -o "dist/social-paradox-${GITHUB_REF_NAME}-${env_name}.bin" \
-              0x1000 "$build/bootloader.bin" \
-              0x8000 "$build/partitions.bin" \
-              0xe000 "$boot_app0" \
-              0x10000 "$build/firmware.bin"
-          done
+          curl -sL "https://github.com/esp-rs/espflash/releases/download/v${ESPFLASH_VERSION}/espflash-x86_64-unknown-linux-gnu.zip" -o espflash.zip
+          unzip -q espflash.zip -d "$RUNNER_TEMP/espflash"
+          "$RUNNER_TEMP/espflash/espflash" save-image --chip esp32 --merge --flash-size 8mb \
+            firmware/device/target/xtensa-esp32-espidf/release/social-paradox-fw \
+            "dist/social-paradox-${GITHUB_REF_NAME}-m5stickc-plus2.bin"
 
       # --- app --------------------------------------------------------------
 

@@ -1,0 +1,30 @@
+[package]
+name = "social-paradox-fw"
+version = "0.1.0"
+edition = "2021"
+resolver = "2"
+rust-version = "1.85"
+publish = false
+
+[[bin]]
+name = "social-paradox-fw"
+harness = false # no built-in test harness on the device; logic tests live in ../core
+
+[profile.release]
+opt-level = "s"
+
+[profile.dev]
+debug = true # symbols do not take flash space
+opt-level = "z"
+
+[dependencies]
+co2-core = { path = "../core" }
+anyhow = "1"
+log = "0.4"
+esp-idf-svc = { version = "0.54", features = ["critical-section"] }
+scd4x = "0.6"
+mipidsi = "0.10"
+embedded-graphics = "0.8"
+
+[build-dependencies]
+embuild = "0.33.7"

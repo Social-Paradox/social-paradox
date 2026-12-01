@@ -6,7 +6,7 @@ temperaturę i wilgotność w małym pokoju, aplikacja mobilna (iOS + Android)
 
 | Katalog     | Co                                                |
 |-------------|---------------------------------------------------|
-| `firmware/` | M5StickC Plus2 + SCD41 (PlatformIO, Arduino)      |
+| `firmware/` | M5StickC Plus2 + SCD41 (Rust, ESP-IDF)            |
 | `app/`      | aplikacja Flutter                                 |
 | `docs/`     | dokumentacja, kontrakt BLE (`ble-protocol.md`)    |
 | `tools/`    | skrypty pomocnicze                                |
