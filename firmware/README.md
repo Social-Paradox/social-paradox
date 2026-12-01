@@ -77,10 +77,17 @@ espflash flash --monitor --baud 921600 target/xtensa-esp32-espidf/release/social
 cargo run --release
 ```
 
-Sam monitor: `espflash monitor` (115200). Zapis CSV do pliku:
+Sam monitor (115200; Ctrl+C kończy). Domyślny `espflash monitor` nie łączy się z tym
+M5Stickiem (`Failed to connect to on-device flash`), dlatego bez synchronizacji z bootloaderem:
 
 ```sh
-espflash monitor --non-interactive | grep -E '^[0-9]|^ms_' > pomiary.csv
+espflash monitor --port COM10 --chip esp32 --before no-reset-no-sync
+```
+
+Zapis CSV do pliku:
+
+```sh
+espflash monitor --port COM10 --chip esp32 --before no-reset-no-sync --non-interactive | grep -E '^[0-9]|^ms_' > pomiary.csv
 ```
 
 ## Testy

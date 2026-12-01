@@ -1,30 +1,17 @@
-//! Sensor health state machine: when to (re)initialise the sensor, when a running
-//! sensor counts as failed, and which status flags the current state implies.
-//!
-//! It only decides; the device code performs the I2C work and reports back.
-
 use crate::Flags;
 
 #[derive(Debug, Clone, Copy)]
 pub struct SupervisorConfig {
-    /// Readings during this period after a (re)start are flagged as warming up.
     pub warmup_ms: u64,
-    /// A running sensor that delivered nothing for this long counts as one failure.
     pub stale_after_ms: u64,
-    /// Consecutive failures that trigger a full re-initialisation.
     pub max_failures: u32,
-    /// Delay before retrying a failed initialisation.
     pub init_retry_ms: u64,
 }
 
-/// What the device loop should do next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
-    /// Run the full init sequence (stop, reinit, configure, start periodic measurement).
     Init,
-    /// Sensor is running: check data-ready and read if available.
     Poll,
-    /// Nothing to do yet (waiting for an init retry).
     Wait,
 }
 
@@ -72,7 +59,6 @@ impl SensorSupervisor {
         };
     }
 
-    /// A reading arrived. Also counts as "alive" for staleness.
     pub fn read_succeeded(&mut self, now_ms: u64) {
         if let State::Up { last_ok_ms, .. } = &mut self.state {
             *last_ok_ms = now_ms;
@@ -80,16 +66,13 @@ impl SensorSupervisor {
         self.failures = 0;
     }
 
-    /// A data-ready check or a read failed on the bus.
     pub fn read_failed(&mut self, now_ms: u64) {
         self.register_failure(now_ms);
     }
 
-    /// Call on every poll while no new data is ready. Turns a silent sensor into failures.
     pub fn no_data(&mut self, now_ms: u64) {
         if let State::Up { last_ok_ms, .. } = self.state {
             if now_ms.saturating_sub(last_ok_ms) >= self.cfg.stale_after_ms {
-                // Restart the stale window so a silent sensor fails once per window, not per poll.
                 if let State::Up { last_ok_ms, .. } = &mut self.state {
                     *last_ok_ms = now_ms;
                 }
@@ -118,7 +101,6 @@ impl SensorSupervisor {
     fn register_failure(&mut self, now_ms: u64) {
         self.failures += 1;
         if self.failures >= self.cfg.max_failures {
-            // Re-initialise right away; init_failed() schedules later retries.
             self.state = State::Down {
                 retry_at_ms: now_ms,
             };
@@ -186,7 +168,6 @@ mod tests {
     #[test]
     fn silent_sensor_fails_once_per_stale_window() {
         let mut s = started_at(0);
-        // Polled every second without data: no failure before the stale window ends.
         for t in (1_000..15_000).step_by(1_000) {
             s.no_data(t);
         }
@@ -194,7 +175,6 @@ mod tests {
         s.no_data(15_000);
         assert!(s.flags(15_000).contains(Flags::SENSOR_ERROR));
         assert_eq!(s.next_step(15_000), Step::Poll);
-        // Two more silent windows -> third failure -> re-init.
         for t in (16_000..=45_000).step_by(1_000) {
             s.no_data(t);
         }

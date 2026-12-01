@@ -1,9 +1,3 @@
-//! Social Paradox firmware for M5StickC Plus2 + SCD41 (M0/M1).
-//!
-//! M0: screen says hello, logs go to the USB serial console at 115200.
-//! M1: finds the SCD41 on the Grove I2C bus, reads CO2/temperature/humidity every 5 s
-//!     and prints CSV rows; re-initialises the sensor after repeated failures.
-
 mod board;
 mod config;
 mod display;
@@ -20,7 +14,6 @@ use esp_idf_svc::hal::{
 };
 
 fn main() -> anyhow::Result<()> {
-    // Required once so the ESP-IDF runtime patches link (esp-idf-template#71).
     esp_idf_svc::sys::link_patches();
     esp_idf_svc::log::EspLogger::initialize_default();
 
@@ -39,7 +32,6 @@ fn main() -> anyhow::Result<()> {
     screen.hello()?;
     log::info!("Social Paradox firmware {}", env!("CARGO_PKG_VERSION"));
 
-    // Grove port: yellow = SDA (G32), white = SCL (G33).
     let mut i2c = I2cDriver::new(
         p.i2c0,
         p.pins.gpio32,
@@ -99,7 +91,6 @@ fn report(
     supervisor: &SensorSupervisor,
     screen: &mut display::Screen<'_>,
 ) {
-    // Wall-clock time arrives with time sync (M3); until then timestamps are since boot.
     let flags = supervisor.flags(now).with(Flags::TIME_NOT_SET, true);
     println!("{}", csv::line(now, reading, flags));
     if let Err(e) = screen.show(reading, flags) {

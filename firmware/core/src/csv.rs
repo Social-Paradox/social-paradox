@@ -1,11 +1,7 @@
-//! Serial CSV output: `ms_since_boot,co2_ppm,temp_c,rh_pct,flags`.
-
 use crate::{Flags, Reading};
 
 pub const HEADER: &str = "ms_since_boot,co2_ppm,temp_c,rh_pct,flags";
 
-/// Formats one CSV row. Without a reading (sensor error) the value columns stay empty,
-/// so every row still has five columns and the time series keeps its gaps visible.
 pub fn line(ms_since_boot: u64, reading: Option<&Reading>, flags: Flags) -> String {
     match reading {
         Some(r) => format!(

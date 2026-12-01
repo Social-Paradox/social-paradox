@@ -1,20 +1,10 @@
-//! Status flags attached to every measurement (serial CSV now, BLE/server payload later).
-//!
-//! Bit layout follows the draft in `docs/brief-firmware.md` (M3). It is not a frozen
-//! contract yet: change it together with `docs/ble-protocol.md` once that exists.
-
-/// Bit set of measurement status flags.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Flags(u8);
 
 impl Flags {
-    /// Sensor started recently; readings may be less accurate.
     pub const WARMING_UP: u8 = 1 << 0;
-    /// Wall-clock time is not set; timestamps are relative to boot.
     pub const TIME_NOT_SET: u8 = 1 << 1;
-    /// Ventilation (an open window) is in progress.
     pub const VENTILATING: u8 = 1 << 2;
-    /// The sensor failed to deliver this reading or is being re-initialised.
     pub const SENSOR_ERROR: u8 = 1 << 3;
 
     pub const fn empty() -> Self {

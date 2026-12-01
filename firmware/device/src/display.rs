@@ -1,5 +1,3 @@
-//! ST7789V2 135x240 TFT of the M5StickC Plus2.
-
 use co2_core::{Flags, Reading};
 use embedded_graphics::{
     mono_font::{
@@ -24,12 +22,10 @@ type Iface<'buf> =
     SpiInterface<'buf, SpiDeviceDriver<'static, SpiDriver<'static>>, PinDriver<'static, Output>>;
 type Panel<'buf> = Display<Iface<'buf>, ST7789, PinDriver<'static, Output>>;
 
-/// Size of the SPI staging buffer that `mipidsi` batches pixels into.
 pub const SPI_BUFFER_LEN: usize = 512;
 
 const WIDTH: i32 = 135;
 
-/// Display wiring of the M5StickC Plus2.
 pub struct DisplayPins {
     pub sclk: Gpio13<'static>,
     pub mosi: Gpio15<'static>,
@@ -65,7 +61,6 @@ impl<'buf> Screen<'buf> {
             None::<AnyIOPin<'static>>,
             &SpiDriverConfig::new(),
         )?;
-        // CLK/MOSI on G13/G15 go through the GPIO matrix, which caps ESP32 SPI at ~26.7 MHz.
         let dev = SpiDeviceDriver::new(
             bus,
             Some(cs),
@@ -93,7 +88,6 @@ impl<'buf> Screen<'buf> {
         self.text_center("Social Paradox", 200, &FONT_6X10, Rgb565::CSS_GRAY)
     }
 
-    /// M1 view: plain CO2 value and status. Colors and the large number come with M2.
     pub fn show(&mut self, reading: Option<&Reading>, flags: Flags) -> anyhow::Result<()> {
         self.clear()?;
         match reading {

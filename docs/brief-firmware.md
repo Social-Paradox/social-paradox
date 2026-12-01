@@ -40,7 +40,7 @@ pin podtrzymania zasilania G4 (musi być HIGH przy pracy na baterii); przyciski 
 - Logika obliczeniowa (klasyfikacja, nachylenie, prognoza, wykrywanie wietrzenia)
   jako czyste funkcje Rusta w crate `firmware/core` bez zależności od ESP-IDF,
   z testami jednostkowymi uruchamianymi na komputerze (`cargo test`).
-- Kod i komentarze po angielsku, dokumentacja w docs/ po polsku.
+- Kod po angielsku, bez komentarzy w kodzie Rusta; dokumentacja w docs/ po polsku.
 - Sekrety (jeśli kiedyś Wi-Fi) w pliku poza repo; do repo tylko przykład.
 - Dodaj .gitattributes (`* text=auto`), bo zespół pracuje na trzech systemach.
 
