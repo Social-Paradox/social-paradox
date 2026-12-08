@@ -1,42 +1,5 @@
-<svg width="312" height="272" viewBox="112 112 312 272" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g filter="url(#filter0_f_4_14)">
-<rect x="128" y="128" width="280" height="240" rx="120" fill="#6AD8D3" fill-opacity="0.2"/>
-</g>
-<g filter="url(#filter1_d_4_14)">
-<rect x="128" y="128" width="280" height="240" rx="16" fill="white" fill-opacity="0.8" shape-rendering="crispEdges"/>
-<rect x="128.5" y="128.5" width="279" height="239" rx="15.5" stroke="#E7EEFB" shape-rendering="crispEdges"/>
-<path d="M212.65 186.5H323.35C332.407 186.5 339.75 193.843 339.75 202.9V293.1C339.75 302.157 332.407 309.5 323.35 309.5H212.65C203.593 309.5 196.25 302.157 196.25 293.1V202.9C196.25 193.843 203.593 186.5 212.65 186.5V186.5" fill="white" stroke-width="1.5375" stroke="#DCE3F0"/>
-<path d="M218.8 198.8H317.2C322.857 198.8 327.45 203.393 327.45 209.05V286.95C327.45 292.607 322.857 297.2 317.2 297.2H218.8C213.143 297.2 208.55 292.607 208.55 286.95V209.05C208.55 203.393 213.143 198.8 218.8 198.8V198.8" fill="#EFF4FF"/>
-<path opacity="0.4" d="M268 198.8V297.2M208.55 248H327.45" stroke-width="1.5375" stroke="#BCC9C8"/>
-<path d="M241.35 248C241.35 262.709 253.291 274.65 268 274.65C282.709 274.65 294.65 262.709 294.65 248C294.65 233.291 282.709 221.35 268 221.35C253.291 221.35 241.35 233.291 241.35 248V248" fill="#6CF8BB" fill-opacity="0.2"/>
-<path d="M261.85 286.95H274.15L272.1 274.65H263.9L261.85 286.95V286.95" fill="#6D7A78"/>
-<path d="M268 274.65C268 262.35 257.75 256.2 251.6 257.225C251.6 265.425 259.8 270.55 268 274.65V274.65" fill="#006C49"/>
-<path d="M268 271.575C271.075 260.3 281.325 255.175 285.425 259.275C283.375 265.425 275.175 269.525 268 271.575V271.575" fill="#38ADA9"/>
-<path opacity="0.5" d="M229.05 219.3C229.05 220.431 229.969 221.35 231.1 221.35C232.231 221.35 233.15 220.431 233.15 219.3C233.15 218.169 232.231 217.25 231.1 217.25C229.969 217.25 229.05 218.169 229.05 219.3V219.3" fill="#38ADA9"/>
-<path opacity="0.5" d="M302.85 217.25C302.85 218.381 303.769 219.3 304.9 219.3C306.031 219.3 306.95 218.381 306.95 217.25C306.95 216.119 306.031 215.2 304.9 215.2C303.769 215.2 302.85 216.119 302.85 217.25V217.25" fill="#006C49"/>
-<path d="M160.375 253.125C201.375 232.625 232.125 268.5 283.375 245.95C334.625 223.4 355.125 258.25 385.875 243.9" stroke-width="2.5625" stroke-linecap="round" stroke="url(#paint0_linear_4_14)"/>
-<path opacity="0.6" d="M170.625 268.5C211.625 250.05 242.375 278.75 288.5 260.3C329.5 241.85 355.125 270.55 380.75 258.25" stroke-width="1.5375" stroke-linecap="round" stroke="#38ADA9"/>
-</g>
-<defs>
-<filter id="filter0_f_4_14" x="0" y="0" width="536" height="496" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feFlood flood-opacity="0" result="BackgroundImageFix"/>
-<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
-<feGaussianBlur stdDeviation="64" result="effect1_foregroundBlur_4_14"/>
-</filter>
-<filter id="filter1_d_4_14" x="126" y="127" width="284" height="244" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feFlood flood-opacity="0" result="BackgroundImageFix"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feOffset dy="1"/>
-<feGaussianBlur stdDeviation="1"/>
-<feComposite in2="hardAlpha" operator="out"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.05 0"/>
-<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_4_14"/>
-<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_4_14" result="shape"/>
-</filter>
-<linearGradient id="paint0_linear_4_14" x1="165.5" y1="248" x2="370.5" y2="248" gradientUnits="userSpaceOnUse">
-<stop stop-color="#38ADA9" stop-opacity="0.1"/>
-<stop offset="0.5" stop-color="#006A67" stop-opacity="0.7"/>
-<stop offset="1" stop-color="#6CF8BB" stop-opacity="0.2"/>
-</linearGradient>
-</defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="320" viewBox="0 0 360 320" fill="none">
+
+<rect x="27" y="24" width="306" height="272" rx="52" fill="#DDF7F2"/><circle cx="282" cy="78" r="42" fill="#FFFFFF" fill-opacity=".4"/><circle cx="86" cy="239" r="52" fill="#A8E8D9" fill-opacity=".26"/>
+<rect x="83" y="58" width="194" height="182" rx="30" fill="#FFFFFF"/><rect x="99" y="75" width="162" height="126" rx="20" fill="#F2F8FC"/><path d="M111 159c20-14 39-14 58 0 19 14 39 14 59 0m-117 16c20-12 39-12 58 0 19 12 39 12 59 0" stroke="#79D8C5" stroke-width="5" stroke-linecap="round"/><circle cx="180" cy="120" r="27" fill="#D9F5EC"/><path d="M180 101c-14 18-16 30-8 38m8-27c3-10 13-16 23-13-3 12-11 18-23 18" stroke="#138F80" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M173 221h14m-7-19v19m-26 20h52" stroke="#88B8B4" stroke-width="5" stroke-linecap="round"/><circle cx="125" cy="91" r="5" fill="#53C6AE"/><circle cx="244" cy="177" r="6" fill="#A8E8D9"/>
 </svg>

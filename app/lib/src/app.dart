@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:social_paradox/src/features/device_setup/device_setup_screen.dart';
 
 import 'features/onboarding/onboarding_screen.dart';
 
@@ -11,11 +12,12 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
-  bool _onboardingCompleted = false;
+  bool _setupStarted = false;
+  bool _setupComplete = false;
 
-  void _finishOnboarding() {
-    setState(() => _onboardingCompleted = true);
-  }
+  void _startSetup() => setState(() => _setupStarted = true);
+
+  void _finishSetup() => setState(() => _setupComplete = true);
 
   @override
   Widget build(BuildContext context) {
@@ -32,27 +34,11 @@ class _AppState extends State<App> {
           fontFamily: 'Inter',
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0D9488)),
         ),
-        home: _onboardingCompleted
-            ? Scaffold(
-                body: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () {
-                          setState(() => _onboardingCompleted = false);
-                        },
-                        child: const Text('Pokaż onboarding ponownie'),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            : OnboardingScreen(
-                onFinish: _finishOnboarding,
-                onSkipToDemo: _finishOnboarding,
-              ),
+        home: _setupComplete
+            ? null
+            : _setupStarted
+            ? DeviceSetupScreen(onComplete: _finishSetup)
+            : OnboardingScreen(onFinish: _startSetup),
       ),
     );
   }

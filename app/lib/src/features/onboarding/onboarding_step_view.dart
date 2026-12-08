@@ -7,28 +7,24 @@ class OnboardingStepView extends StatelessWidget {
   const OnboardingStepView({
     required this.step,
     required this.onPrimaryAction,
-    this.onSecondaryAction,
-    this.onBack,
-    this.secondaryActionOutlined = false,
     super.key,
   });
 
   final OnboardingStep step;
   final VoidCallback onPrimaryAction;
-  final VoidCallback? onSecondaryAction;
-  final VoidCallback? onBack;
-  final bool secondaryActionOutlined;
 
   static const _buttonColor = Color(0xFF0D9488);
   static const _titleColor = Color(0xFF151C25);
   static const _bodyColor = Color(0xFF3D4948);
-  static const _mutedColor = Color(0xFF6D7A78);
 
   @override
   Widget build(BuildContext context) {
     final mediaSize = MediaQuery.sizeOf(context);
     final compact = mediaSize.height < 720;
     final horizontalPadding = mediaSize.width < 380 ? 24.0 : 32.0;
+    final stepNumber =
+        int.tryParse(step.svgAssetPath.split('step_').last.split('.').first) ??
+        1;
 
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(
@@ -38,15 +34,15 @@ class OnboardingStepView extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           horizontalPadding,
-          compact ? 30 : 44,
+          compact ? 20 : 32,
           horizontalPadding,
-          compact ? 20 : 28,
+          compact ? 28 : 36,
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final artworkHeight = (constraints.maxHeight * 0.34).clamp(
-              190.0,
-              340.0,
+            final artworkHeight = (constraints.maxHeight * 0.37).clamp(
+              160.0,
+              300.0,
             );
 
             return Center(
@@ -55,28 +51,51 @@ class OnboardingStepView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    _rhythmHeader(stepNumber),
+                    SizedBox(height: compact ? 12 : 20),
                     Expanded(
                       child: SingleChildScrollView(
                         physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: 20),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             SizedBox(
                               height: artworkHeight,
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  SvgPicture.asset(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 420),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeOutCubic,
+                                transitionBuilder: (child, animation) =>
+                                    FadeTransition(
+                                      opacity: animation,
+                                      child: SlideTransition(
+                                        position:
+                                            Tween<Offset>(
+                                              begin: const Offset(0, 0.025),
+                                              end: Offset.zero,
+                                            ).animate(
+                                              CurvedAnimation(
+                                                parent: animation,
+                                                curve: Curves.easeOutCubic,
+                                              ),
+                                            ),
+                                        child: child,
+                                      ),
+                                    ),
+                                child: Center(
+                                  key: ValueKey(step.svgAssetPath),
+                                  child: SvgPicture.asset(
                                     step.svgAssetPath,
                                     fit: BoxFit.contain,
                                   ),
-                                ],
+                                ),
                               ),
                             ),
-                            SizedBox(height: compact ? 10 : 16),
+                            SizedBox(height: compact ? 14 : 22),
                             Text(
                               step.title,
-                              textAlign: TextAlign.center,
+                              textAlign: TextAlign.left,
                               style: TextStyle(
                                 fontSize: compact ? 23 : 27,
                                 fontWeight: FontWeight.w700,
@@ -85,10 +104,10 @@ class OnboardingStepView extends StatelessWidget {
                                 color: _titleColor,
                               ),
                             ),
-                            SizedBox(height: compact ? 10 : 14),
+                            SizedBox(height: compact ? 12 : 18),
                             Text(
                               step.description,
-                              textAlign: TextAlign.center,
+                              textAlign: TextAlign.left,
                               style: TextStyle(
                                 fontSize: compact ? 15 : 18,
                                 fontWeight: FontWeight.w400,
@@ -96,97 +115,48 @@ class OnboardingStepView extends StatelessWidget {
                                 color: _bodyColor,
                               ),
                             ),
-                            SizedBox(height: compact ? 16 : 24),
                           ],
                         ),
                       ),
                     ),
-                    ElevatedButton(
-                      onPressed: onPrimaryAction,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _buttonColor,
-                        foregroundColor: Colors.white,
-                        minimumSize: Size.fromHeight(compact ? 58 : 68),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                    SizedBox(
+                      height: compact ? 58 : 68,
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: onPrimaryAction,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _buttonColor,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(18),
+                          ),
                         ),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            step.primaryActionLabel,
-                            style: TextStyle(
-                              fontSize: compact ? 16 : 20,
-                              fontWeight: FontWeight.w600,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                step.primaryActionLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: compact ? 16 : 20,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            size: compact ? 20 : 22,
-                          ),
-                        ],
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: compact ? 20 : 22,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    if (step.secondaryActionLabel != null &&
-                        onSecondaryAction != null)
-                      Padding(
-                        padding: EdgeInsets.only(
-                          top: secondaryActionOutlined
-                              ? (compact ? 12 : 16)
-                              : (compact ? 2 : 6),
-                        ),
-                        child: Center(
-                          child: secondaryActionOutlined
-                              ? OutlinedButton(
-                                  onPressed: onSecondaryAction,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.black,
-                                    backgroundColor: Colors.white,
-                                    minimumSize: Size.fromHeight(
-                                      compact ? 48 : 54,
-                                    ),
-                                    side: const BorderSide(
-                                      color: Color(0xFFD9E2F0),
-                                    ),
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  child: _secondaryLabel(compact),
-                                )
-                              : TextButton(
-                                  onPressed: onSecondaryAction,
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: _mutedColor,
-                                    minimumSize: Size.fromHeight(
-                                      compact ? 40 : 46,
-                                    ),
-                                  ),
-                                  child: _secondaryLabel(compact),
-                                ),
-                        ),
-                      ),
-                    if (onBack != null)
-                      Padding(
-                        padding: EdgeInsets.only(top: compact ? 2 : 4),
-                        child: TextButton(
-                          onPressed: onBack,
-                          style: TextButton.styleFrom(
-                            foregroundColor: _mutedColor,
-                            minimumSize: Size.fromHeight(compact ? 40 : 44),
-                          ),
-                          child: Text(
-                            'Wróć',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: compact ? 13 : 16,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
@@ -197,14 +167,61 @@ class OnboardingStepView extends StatelessWidget {
     );
   }
 
-  Widget _secondaryLabel(bool compact) {
-    return Text(
-      step.secondaryActionLabel!,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: compact ? 13 : 16,
-        fontWeight: FontWeight.w500,
-      ),
-    );
-  }
+  Widget _rhythmHeader(int stepNumber) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.76),
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFD1EDE6)),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            stepNumber.toString().padLeft(2, '0'),
+            style: const TextStyle(
+              color: Color(0xFF0D8075),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.4,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'MAŁE ZMIANY, WIĘCEJ LEKKOŚCI',
+            style: TextStyle(
+              color: const Color(0xFF4D7772).withValues(alpha: 0.88),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.05,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Row(
+          children: List<Widget>.generate(4, (index) {
+            final active = index + 1 == stepNumber;
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              width: active ? 19 : 5,
+              height: 5,
+              margin: const EdgeInsets.only(left: 4),
+              decoration: BoxDecoration(
+                color: active
+                    ? const Color(0xFF0D9488)
+                    : const Color(0xFF9DCFC4),
+                borderRadius: BorderRadius.circular(8),
+              ),
+            );
+          }),
+        ),
+      ],
+    ),
+  );
 }
